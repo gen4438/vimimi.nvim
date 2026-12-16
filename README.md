@@ -1,0 +1,142 @@
+# vimimi.nvim
+
+*vimimi* = Vim + *mimi* (耳, Japanese for "ear"). Vim listens while you keep editing.
+
+Dictate into Neovim (0.10+) and fix mistakes at the same time. Recognized text goes to its own
+insertion point, shown as `●`, so your cursor is free to move and edit anywhere while you keep talking.
+
+Recognition runs on your machine; the plugin sends no audio over the network.
+
+| Backend | Platform | Text while you speak |
+|---|---|---|
+| [yap](https://github.com/finnvoor/yap) (Apple's on-device speech recognition) | macOS 26+ | Finalized text only |
+| `whisper-stream` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | Windows, Linux, macOS | Interim text is shown dimmed, then finalized about every 8 seconds |
+
+> **Status:** the Windows path has not been run on Windows yet. See [Checking on Windows](#checking-on-windows).
+
+## Installation (lazy.nvim)
+
+```lua
+{
+  "gen4438/vimimi.nvim",
+  cmd = "Vimimi",
+  keys = {
+    { "<leader>vv", "<Cmd>Vimimi toggle<CR>", desc = "Dictation: start at the end of the line / stop" },
+    { "<leader>vi", "<Cmd>Vimimi insert<CR>", desc = "Dictation: before the cursor" },
+    { "<leader>va", "<Cmd>Vimimi append<CR>", desc = "Dictation: after the cursor" },
+    { "<leader>vI", "<Cmd>Vimimi line_start<CR>", desc = "Dictation: start of the line" },
+    { "<leader>vA", "<Cmd>Vimimi line_end<CR>", desc = "Dictation: end of the line" },
+    { "<leader>vo", "<Cmd>Vimimi line_below<CR>", desc = "Dictation: new line below" },
+    { "<leader>vO", "<Cmd>Vimimi line_above<CR>", desc = "Dictation: new line above" },
+    { "<leader>vgg", "<Cmd>Vimimi top<CR>", desc = "Dictation: start of the buffer" },
+    { "<leader>vG", "<Cmd>Vimimi bottom<CR>", desc = "Dictation: end of the buffer" },
+  },
+  opts = {},
+}
+```
+
+### Required programs
+
+Run this once in Neovim. It shows `Ready` when it is done.
+
+```vim
+:Vimimi install
+```
+
+| | What it does | By hand |
+|---|---|---|
+| macOS 26+ | Runs `brew install yap` (needs [Homebrew](https://brew.sh)) | `brew install yap` |
+| Windows | Downloads whisper.cpp (9 MB) and a speech model (190 MB) to `stdpath("data")/vimimi` and checks their SHA-256 | `scoop install whisper-cpp`, and the model below |
+| Linux | Downloads the speech model; install whisper.cpp with `whisper-stream` yourself first | The model below |
+
+Model: [ggml-small-q5_1.bin](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin),
+saved in `stdpath("data")/vimimi` (Windows: `%LOCALAPPDATA%\nvim-data\vimimi`).
+
+These programs are not in the Mason registry. The `yapf` there is an unrelated Python formatter.
+
+### Microphone permission
+
+- **macOS:** allow your terminal under System Settings > Privacy & Security > Microphone, then restart it.
+- **Windows:** turn on Settings > Privacy & security > Microphone > "Let desktop apps access your microphone".
+
+## Usage
+
+| Command | Action |
+|---|---|
+| `:Vimimi` or `:Vimimi toggle` | Start at the end of the cursor line, or stop |
+| `:Vimimi start` / `:Vimimi stop` | Start / stop |
+| `:Vimimi insert` / `append` | Dictate before / after the cursor, like `i` / `a` |
+| `:Vimimi line_start` / `line_end` | Dictate at the start / end of the cursor line, like `I` / `A` |
+| `:Vimimi line_below` / `line_above` | Dictate on a new line below / above, like `o` / `O` |
+| `:Vimimi top` / `bottom` | Dictate at the start / end of the buffer, like `gg` / `G` |
+| `:Vimimi install` | Install the required programs |
+
+The positions start dictation, or move the insertion point if it is already running.
+
+There is one dictation at a time. If you switch to another buffer, the text keeps going to the buffer where you started.
+
+### Stopping and quitting
+
+Stopping waits for the words you have already said, for up to `stop_timeout_ms`. Stop again to skip the wait.
+
+Closing the buffer's last window or quitting Neovim also waits; press `Ctrl-C` to skip.
+
+- `:wq`, `:x` and `:wqa` save the last words too.
+- After `:q`, if the last words were added, Neovim refuses to quit (E37) because they are not saved.
+- `:bdelete` cannot wait. The last words go to the unnamed register, so `p` pastes them.
+
+The marker shows the state: `● starting…` (not hearing you yet), `● listening`, `● stopping…`.
+To see it when the marker is off screen, add it to your statusline. For lualine, without loading the plugin early:
+
+```lua
+lualine_x = {
+  function()
+    local vimimi = package.loaded["vimimi"]
+    return vimimi and vimimi.status() or ""
+  end,
+}
+```
+
+Recognized text is part of the normal undo history, so `u` can undo the latest dictated text instead of your last edit.
+
+## Configuration
+
+Defaults:
+
+```lua
+opts = {
+  backend = "auto", -- "yap" on macOS if installed, otherwise "whisper"
+  language = "ja-JP",
+  marker = "●",
+  labels = { starting = "starting…", listening = "listening", stopping = "stopping…" },
+  stop_timeout_ms = 6000, -- how long to wait for the last words when stopping or quitting
+  yap = { bin = "yap", extra_args = {} },
+  whisper = {
+    bin = "whisper-stream",
+    model = vim.fn.stdpath("data") .. "/vimimi/ggml-small-q5_1.bin",
+    step_ms = 2000, -- how often the interim text is updated
+    length_ms = 10000, -- text is finalized about every (length_ms - step_ms)
+    extra_args = {}, -- for example { "--capture", "1" } to choose a microphone
+  },
+}
+```
+
+- If whisper cannot keep up and drops speech, raise `step_ms` or use a smaller model (`ggml-base-q5_1.bin`).
+- For better accuracy on a fast machine, use a larger model (`ggml-large-v3-turbo-q5_0.bin`).
+- Whisper can invent short phrases during silence. Stop dictation when you pause for long.
+
+Highlight groups: `VimimiMarker` (listening), `VimimiWaiting` (starting, stopping), `VimimiInterim`.
+
+## Checking on Windows
+
+1. Run the tests: `nvim --headless -u NONE -i NONE --cmd "set rtp+=." -l tests/run_tests.lua`
+2. Run `:Vimimi install` and wait for `Ready`.
+3. Check the recognizer alone, in PowerShell:
+
+   ```powershell
+   $dir = "$env:LOCALAPPDATA\nvim-data\vimimi"
+   & "$dir\whisper\Release\whisper-stream.exe" --model "$dir\ggml-small-q5_1.bin" --language ja --step 2000 --length 10000
+   ```
+
+4. Run `:Vimimi` in Neovim, speak, and edit another line meanwhile.
+5. Stop, and then quit Neovim during dictation. In both cases `Get-Process whisper-stream` should find nothing.
