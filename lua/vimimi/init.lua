@@ -5,6 +5,8 @@ local install = require("vimimi.install")
 
 local M = {}
 
+M.version = "0.1.0"
+
 local ns = vim.api.nvim_create_namespace("vimimi")
 local RETRY_MS = 200
 local is_windows = vim.fn.has("win32") == 1
@@ -333,6 +335,16 @@ local function backend_name()
   return M.config.backend == "auto" and backends.default() or M.config.backend
 end
 
+-- Returns the backend name and its command line, or the name, nil and an error.
+function M.command()
+  local name = backend_name()
+  local backend = backends[name]
+  if type(backend) ~= "table" then
+    return name, nil, "Unknown backend: " .. name
+  end
+  return name, backend.build(M.config[name], M.config.language)
+end
+
 -- Install what the configured backend needs.
 function M.install()
   local name = backend_name()
@@ -348,13 +360,8 @@ local function start(position)
     notify("This buffer is not modifiable", vim.log.levels.WARN)
     return
   end
-  local name = backend_name()
+  local name, cmd, err = M.command()
   local backend = backends[name]
-  if type(backend) ~= "table" then
-    notify("Unknown backend: " .. name, vim.log.levels.ERROR)
-    return
-  end
-  local cmd, err = backend.build(M.config[name], M.config.language)
   if not cmd then
     notify(err, vim.log.levels.ERROR)
     return

@@ -67,6 +67,8 @@ These programs are not in the Mason registry. The `yapf` there is an unrelated P
 - **macOS:** allow your terminal under System Settings > Privacy & Security > Microphone, then restart it.
 - **Windows:** turn on Settings > Privacy & security > Microphone > "Let desktop apps access your microphone".
 
+If something does not work, run `:checkhealth vimimi`.
+
 ## Usage
 
 | Command | Action |
@@ -134,6 +136,8 @@ opts = {
 - For better accuracy on a fast machine, use a larger model (`ggml-large-v3-turbo-q5_0.bin`).
 - Whisper can invent short phrases during silence. Stop dictation when you pause for long.
 
+The same information is in `:help vimimi`.
+
 Highlight groups: `VimimiMarker` (listening), `VimimiWaiting` (starting, stopping), `VimimiInterim`.
 
 ## Languages
@@ -161,3 +165,11 @@ between two languages with a key.
 
 4. Run `:Vimimi` in Neovim, speak, and edit another line meanwhile.
 5. Stop, and then quit Neovim during dictation. In both cases `Get-Process whisper-stream` should find nothing.
+
+## Versions
+
+See [CHANGELOG.md](CHANGELOG.md). To stay on released versions, add `version = "*"` to the lazy.nvim spec.
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,90 @@
+*vimimi.txt*  Dictate into Neovim and edit elsewhere at the same time
+
+==============================================================================
+INTRODUCTION                                                          *vimimi*
+
+Recognized text goes to its own insertion point, shown as a marker, so the
+cursor is free to move and edit anywhere while you keep talking.
+
+Requires Neovim 0.10+ and a speech recognizer. Run |:Vimimi| install once, and
+`:checkhealth vimimi` if something does not work.
+
+==============================================================================
+COMMANDS                                                             *:Vimimi*
+
+:Vimimi [toggle]        Start at the end of the cursor line, or stop.
+:Vimimi start           Start at the end of the cursor line.
+:Vimimi stop            Stop after the last words. Again: stop at once.
+:Vimimi insert          Dictate before the cursor, like |i|.
+:Vimimi append          Dictate after the cursor, like |a|.
+:Vimimi line_start      Dictate at the start of the line, like |I|.
+:Vimimi line_end        Dictate at the end of the line, like |A|.
+:Vimimi line_below      Dictate on a new line below, like |o|.
+:Vimimi line_above      Dictate on a new line above, like |O|.
+:Vimimi top             Dictate at the start of the buffer.
+:Vimimi bottom          Dictate at the end of the buffer.
+:Vimimi install         Install the required programs.
+
+The positions start dictation, or move the insertion point if it is already
+running. No keys are mapped by default. Example: >lua
+
+    vim.keymap.set("n", "<leader>vv", "<Cmd>Vimimi toggle<CR>")
+    vim.keymap.set("n", "<leader>vo", "<Cmd>Vimimi line_below<CR>")
+<
+==============================================================================
+CONFIGURATION                                                   *vimimi-setup*
+
+Calling setup() is optional. Defaults: >lua
+
+    require("vimimi").setup({
+      backend = "auto", -- "auto" | "yap" | "whisper"
+      language = "en-US",
+      marker = "●",
+      labels = {
+        starting = "starting…",
+        listening = "listening",
+        stopping = "stopping…",
+      },
+      stop_timeout_ms = 6000, -- longest wait for the last words
+      yap = { bin = "yap", extra_args = {} },
+      whisper = {
+        bin = "whisper-stream",
+        model = vim.fn.stdpath("data") .. "/vimimi/ggml-small-q5_1.bin",
+        step_ms = 2000, -- how often the interim text is updated
+        length_ms = 10000,
+        extra_args = {},
+      },
+    })
+<
+Language codes are listed in docs/languages.md of the plugin.
+
+==============================================================================
+STOPPING AND QUITTING                                        *vimimi-quitting*
+
+Closing the last window of the buffer, or quitting, waits for the last words
+for up to `stop_timeout_ms`. CTRL-C skips the wait. |:wq| saves them too.
+|:bdelete| cannot wait: the last words go to the unnamed register.
+
+==============================================================================
+LUA FUNCTIONS                                                     *vimimi-lua*
+
+require("vimimi").dictate({where})    {where} is a position of |:Vimimi|, for
+                                      example "line_end".
+require("vimimi").start()
+require("vimimi").stop()
+require("vimimi").toggle()
+require("vimimi").state()             "starting", "listening", "stopping" or
+                                      nil.
+require("vimimi").status()            Text for a statusline, "" if not running.
+
+==============================================================================
+HIGHLIGHTS                                                 *vimimi-highlights*
+
+                                                            *hl-VimimiMarker*
+VimimiMarker            Marker while listening.
+                                                           *hl-VimimiWaiting*
+VimimiWaiting           Marker while starting or stopping.
+                                                           *hl-VimimiInterim*
+VimimiInterim           Text that can still change.
+
+ vim:tw=78:ts=8:ft=help:norl:
