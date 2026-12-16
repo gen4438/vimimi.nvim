@@ -330,6 +330,41 @@ test("a second stop does not wait", function()
   eq({ vimimi.is_running(), line(1) }, { false, "途中" })
 end)
 
+test("it stops after a while without speech, and keeps the text", function()
+  -- Speech for 1.5 s, then the same interim text redrawn, as whisper does in silence
+  use_fake(PRELUDE .. [[
+out(D .. "一つ目。\n")
+for i = 1, 5 do sleep(300) out(D .. "途中" .. i) end
+for _ = 1, 100 do sleep(300) out(D .. "途中5") end
+]])
+  vimimi.setup({ idle_timeout_ms = 1000 })
+  local ok, err = pcall(function()
+    reset({ "" }, { 1, 0 })
+    notes = {}
+    vimimi.start()
+    wait(function() return line(1) == "一つ目。" end)
+    vim.wait(1300)
+    eq(vimimi.is_running(), true)
+    wait(function() return not vimimi.is_running() end)
+    eq(line(1), "一つ目。途中5")
+    assert(vim.tbl_contains(notes, "No speech for 1 s"), vim.inspect(notes))
+  end)
+  vimimi.setup({ idle_timeout_ms = 60000 })
+  assert(ok, err)
+end)
+
+test("idle_timeout_ms = 0 keeps listening", function()
+  use_fake(PRELUDE .. [[out(D .. "声\n") sleep(20000)]])
+  vimimi.setup({ idle_timeout_ms = 0 })
+  reset({ "" }, { 1, 0 })
+  vimimi.start()
+  wait(function() return line(1) == "声" end)
+  vim.wait(300)
+  local running = vimimi.is_running()
+  vimimi.setup({ idle_timeout_ms = 60000 })
+  eq(running, true)
+end)
+
 -- Quitting, in a separate Neovim
 if vim.fn.has("win32") == 0 then
   local script = vim.fn.tempname() .. ".sh"

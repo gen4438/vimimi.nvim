@@ -46,6 +46,7 @@ Calling setup() is optional. Defaults: >lua
         stopping = "stopping…",
       },
       stop_timeout_ms = 10000, -- longest wait for the last words
+      idle_timeout_ms = 60000, -- stop after this long without speech; 0: never
       yap = { bin = "yap", extra_args = {} },
       whisper = {
         bin = "whisper-stream",
@@ -70,6 +71,9 @@ worse. A warning is shown when this happens. Then, from most to least useful:
 
 ==============================================================================
 STOPPING AND QUITTING                                        *vimimi-quitting*
+
+Dictation stops by itself when no speech is recognized for `idle_timeout_ms`
+(a minute). Set it to 0 to keep listening until you stop it.
 
 Closing the last window of the buffer, or quitting, waits for the last words
 for up to `stop_timeout_ms`. CTRL-C skips the wait. |:wq| saves them too.

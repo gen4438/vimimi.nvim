@@ -91,6 +91,9 @@ Separate Neovim instances do not know about each other: if you start dictation i
 
 Stopping waits for the words you have already said, for up to `stop_timeout_ms`. Stop again to skip the wait.
 
+Dictation also stops by itself when no speech is recognized for a minute (`idle_timeout_ms`), so a forgotten
+dictation does not keep the microphone open or type what it overhears.
+
 Closing the buffer's last window or quitting Neovim also waits; press `Ctrl-C` to skip.
 
 - `:wq`, `:x` and `:wqa` save the last words too.
@@ -122,6 +125,7 @@ opts = {
   marker = "●",
   labels = { starting = "starting…", listening = "listening", stopping = "stopping…" },
   stop_timeout_ms = 10000, -- how long to wait for the last words when stopping or quitting
+  idle_timeout_ms = 60000, -- stop when no speech is recognized for this long; 0 to never stop
   yap = { bin = "yap", extra_args = {} },
   whisper = {
     bin = "whisper-stream",

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Dictation stops by itself after a minute without speech. Change it with `idle_timeout_ms`, or set it to 0 to keep listening
+
 ## 0.1.1 - 2026-12-17
 
 - Whisper: much better accuracy on machines where recognition could not keep up and speech was lost.

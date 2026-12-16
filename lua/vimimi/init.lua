@@ -24,6 +24,7 @@ M.config = {
     stopping = "stopping…",
   },
   stop_timeout_ms = 10000, -- how long to wait for the last words when stopping or quitting
+  idle_timeout_ms = 60000, -- stop when no speech is recognized for this long; 0 to never stop
   yap = {
     bin = "yap",
     extra_args = {},
@@ -38,8 +39,10 @@ M.config = {
 }
 
 -- Running session: { buf, mark, proc, tty, backend, parser, pending, interim, errors,
---   step_ms, last_redraw, slow, listening, stopping, stop_at, exited, retrying, saved, buffer_gone, finished }
+--   step_ms, last_redraw, slow, idle, listening, stopping, stop_at, exited, retrying, saved, buffer_gone, finished }
 local session = nil
+
+local stop_gently
 
 local function notify(msg, level)
   vim.notify(msg, level or vim.log.levels.INFO, { title = "vimimi" })
@@ -146,11 +149,27 @@ local positions = {
   end,
 }
 
+-- (Re)start the countdown to stopping when nothing more is heard.
+local function watch_idle(s)
+  local ms = M.config.idle_timeout_ms
+  if not ms or ms <= 0 or s.stopping then
+    return
+  end
+  s.idle = s.idle or vim.uv.new_timer()
+  s.idle:start(ms, 0, vim.schedule_wrap(function()
+    if not s.stopping then
+      notify(("No speech for %g s"):format(ms / 1000))
+      stop_gently(s)
+    end
+  end))
+end
+
 local function set_listening(s)
   if not s.listening and not s.stopping then
     s.listening = true
     set_mark(s, mark_pos(s))
     notify("Listening")
+    watch_idle(s)
   end
 end
 
@@ -190,6 +209,9 @@ local function finish(s)
     return
   end
   s.finished = true
+  if s.idle then
+    s.idle:close()
+  end
   if s.tty then
     vim.fn.jobstop(s.tty)
   end
@@ -286,8 +308,12 @@ local function on_stdout(s, data)
   end
   set_listening(s)
   local redraws = s.step_ms and s.parser.redraws()
-  local final
-  final, s.interim = s.parser.feed(data)
+  local final, interim = s.parser.feed(data)
+  -- Whisper redraws the same interim text while you are silent
+  if final ~= "" or (interim ~= "" and interim ~= s.interim) then
+    watch_idle(s)
+  end
+  s.interim = interim
   if redraws then
     check_speed(s, s.parser.redraws() - redraws)
   end
@@ -300,11 +326,14 @@ local function on_stdout(s, data)
 end
 
 -- Stop after the words spoken so far have been recognized.
-local function stop_gently(s)
+function stop_gently(s)
   if s.stopping then
     return
   end
   s.stopping = true
+  if s.idle then
+    s.idle:stop()
+  end
   set_mark(s, mark_pos(s))
   if s.backend.stop_after_redraws and s.listening then
     s.stop_at = s.parser.redraws() + s.backend.stop_after_redraws
