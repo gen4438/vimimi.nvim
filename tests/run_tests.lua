@@ -208,6 +208,37 @@ test("each position matches its Vim command", function()
   end
 end)
 
+test("words are separated by a space only where the script needs it", function()
+  for _, case in ipairs({
+    -- text before, recognized text, result
+    { "parser.", "Today I", "parser. Today I" },
+    { "parser.", " Today I", "parser. Today I" },
+    { "Today: ", " I will", "Today: I will" },
+    { "", " Today", "Today" },
+    { "très", "élevé", "très élevé" },
+    { "오늘은", "회의", "오늘은 회의" },
+    { "(", "note", "(note" },
+    { "直しました。", "次は", "直しました。次は" },
+    { "直しました。", "Vimで", "直しました。Vimで" },
+    { "Vim", "で直す", "Vimで直す" },
+  }) do
+    use_fake(PRELUDE .. ("out(D .. %q .. '\\n') sleep(20000)"):format(case[2]))
+    reset({ case[1] }, { 1, 0 })
+    vimimi.start()
+    wait(function() return line(1) ~= case[1] end)
+    eq(line(1), case[3])
+    vimimi.stop()
+    wait(function() return not vimimi.is_running() end)
+  end
+end)
+
+test("whisper gets a language code without a region", function()
+  local config = { bin = vim.v.progpath, model = vim.v.progpath, step_ms = 1, length_ms = 1, extra_args = {} }
+  for language, code in pairs({ ["ja-JP"] = "ja", ["en-US"] = "en", en = "en", ["nb-NO"] = "no", auto = "auto" }) do
+    eq(backends.whisper.build(config, language)[5], code)
+  end
+end)
+
 -- Prints the last words only after it is asked to stop. A shell script, because Neovim
 -- itself reacts to SIGINT.
 local LAST_WORDS = [[

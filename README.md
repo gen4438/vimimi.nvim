@@ -1,9 +1,17 @@
+<p align="center">
+  <img src="assets/logo-wordmark.svg" alt="vimimi.nvim logo" width="480">
+</p>
+
 # vimimi.nvim
 
 *vimimi* = Vim + *mimi* (耳, Japanese for "ear"). Vim listens while you keep editing.
 
 Dictate into Neovim (0.10+) and fix mistakes at the same time. Recognized text goes to its own
 insertion point, shown as `●`, so your cursor is free to move and edit anywhere while you keep talking.
+
+![Correcting a misheard word and the title while dictation continues](assets/demo.gif)
+
+<sub>The speech in this recording is scripted (see [scripts/demo](scripts/demo/record.py)).</sub>
 
 Recognition runs on your machine; the plugin sends no audio over the network.
 
@@ -73,7 +81,8 @@ These programs are not in the Mason registry. The `yapf` there is an unrelated P
 
 The positions start dictation, or move the insertion point if it is already running.
 
-There is one dictation at a time. If you switch to another buffer, the text keeps going to the buffer where you started.
+There is one dictation at a time in each Neovim. If you switch to another buffer, the text keeps going to the buffer where you started.
+Separate Neovim instances do not know about each other: if you start dictation in two, both hear you.
 
 ### Stopping and quitting
 
@@ -106,7 +115,7 @@ Defaults:
 ```lua
 opts = {
   backend = "auto", -- "yap" on macOS if installed, otherwise "whisper"
-  language = "ja-JP",
+  language = "en-US", -- see "Languages" below
   marker = "●",
   labels = { starting = "starting…", listening = "listening", stopping = "stopping…" },
   stop_timeout_ms = 6000, -- how long to wait for the last words when stopping or quitting
@@ -126,6 +135,18 @@ opts = {
 - Whisper can invent short phrases during silence. Stop dictation when you pause for long.
 
 Highlight groups: `VimimiMarker` (listening), `VimimiWaiting` (starting, stopping), `VimimiInterim`.
+
+## Languages
+
+The default is US English. For another language, for example Japanese:
+
+```lua
+opts = { language = "ja-JP" }
+```
+
+Use a language code with a region, such as `en-US`, `en-GB`, `ja-JP`, `zh-CN`, `ko-KR`, `fr-FR`, `de-DE` or `es-ES`.
+These work with both backends. See [docs/languages.md](docs/languages.md) for all languages and for switching
+between two languages with a key.
 
 ## Checking on Windows
 

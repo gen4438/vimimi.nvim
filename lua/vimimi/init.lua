@@ -11,7 +11,7 @@ local is_windows = vim.fn.has("win32") == 1
 
 M.config = {
   backend = "auto", -- "auto" | "yap" | "whisper"
-  language = "ja-JP",
+  language = "en-US", -- see docs/languages.md
   marker = "●",
   labels = { -- shown next to the marker and returned by status()
     starting = "starting…",
@@ -54,13 +54,32 @@ local function status_text(s)
   return vim.trim(M.config.marker .. " " .. M.config.labels[state_of(s)])
 end
 
+-- Words are separated by spaces in this character's script (not in Japanese or Chinese)
+local function is_spaced_word(char)
+  local class = vim.fn.charclass(char)
+  return class == 2 or class == 0xac00 -- Hangul
+end
+
+-- Adjust the space between `text` and what is before it at (row, col).
+local function fit(s, text, row, col)
+  local before = vim.api.nvim_buf_get_text(s.buf, row, 0, row, col, {})[1]
+  local last = vim.fn.matchstr(before, ".$")
+  if last == "" or last:match("^%s$") then
+    return (text:gsub("^%s+", ""))
+  end
+  if is_spaced_word(vim.fn.matchstr(text, "^.")) and (is_spaced_word(last) or last:match("^[.,!?;:)]$")) then
+    return " " .. text
+  end
+  return text
+end
+
 local function set_mark(s, row, col)
   if s.buffer_gone then
     return
   end
   local chunks = { { status_text(s), STATE_HL[state_of(s)] } }
   if s.interim ~= "" then
-    table.insert(chunks, 1, { s.interim, "VimimiInterim" })
+    table.insert(chunks, 1, { fit(s, s.interim, row, col), "VimimiInterim" })
   end
   s.mark = vim.api.nvim_buf_set_extmark(s.buf, ns, row, col, {
     id = s.mark,
@@ -187,7 +206,7 @@ end
 local function flush(s)
   if not s.buffer_gone then
     local row, col = mark_pos(s)
-    local text = col == 0 and s.pending:gsub("^%s+", "") or s.pending
+    local text = fit(s, s.pending, row, col)
     if text ~= "" then
       if not pcall(vim.api.nvim_buf_set_text, s.buf, row, col, row, col, { text }) then
         if not s.retrying then

@@ -80,6 +80,12 @@ local function last_drawn(line)
   return text
 end
 
+-- "en-US" -> "en". Whisper has one code for each language, without a region.
+local function whisper_language(language)
+  local code = language:match("^%a+"):lower()
+  return code == "nb" and "no" or code
+end
+
 M.whisper = {
   -- The next redraw may be for audio from before the stop, the one after it is not
   stop_after_redraws = 2,
@@ -99,7 +105,7 @@ M.whisper = {
     local cmd = {
       bin,
       "--model", model,
-      "--language", (language:match("^%a+")),
+      "--language", whisper_language(language),
       "--step", tostring(config.step_ms),
       "--length", tostring(config.length_ms),
     }
