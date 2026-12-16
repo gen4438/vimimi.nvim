@@ -5,7 +5,7 @@ local install = require("vimimi.install")
 
 local M = {}
 
-M.version = "0.1.0"
+M.version = "0.1.1"
 
 local ns = vim.api.nvim_create_namespace("vimimi")
 local RETRY_MS = 200

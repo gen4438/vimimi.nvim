@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 - 2026-12-17
 
 - Whisper: much better accuracy on machines where recognition could not keep up and speech was lost.
   Each pass now takes about half the time, and the defaults are `step_ms = 4000` and `length_ms = 12000`
