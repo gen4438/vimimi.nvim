@@ -45,18 +45,28 @@ Calling setup() is optional. Defaults: >lua
         listening = "listening",
         stopping = "stopping…",
       },
-      stop_timeout_ms = 6000, -- longest wait for the last words
+      stop_timeout_ms = 10000, -- longest wait for the last words
       yap = { bin = "yap", extra_args = {} },
       whisper = {
         bin = "whisper-stream",
         model = vim.fn.stdpath("data") .. "/vimimi/ggml-small-q5_1.bin",
-        step_ms = 2000, -- how often the interim text is updated
-        length_ms = 10000,
+        step_ms = 4000, -- how often the interim text is updated
+        length_ms = 12000, -- a multiple of step_ms
         extra_args = {},
       },
     })
 <
 Language codes are listed in docs/languages.md of the plugin.
+
+                                                                 *vimimi-slow*
+Whisper recognizes the last few seconds again every `step_ms`. If that takes
+longer than `step_ms`, the speech in between is lost and the text gets much
+worse. A warning is shown when this happens. Then, from most to least useful:
+
+- Raise `step_ms` and `length_ms`, for example to 6000 and 18000. Stopping can
+  take two steps, so keep `stop_timeout_ms` above twice `step_ms`.
+- Use a smaller model, such as ggml-base-q5_1.bin.
+- Use more CPU threads: `extra_args = { "--threads", "8" }`. The default is 4.
 
 ==============================================================================
 STOPPING AND QUITTING                                        *vimimi-quitting*

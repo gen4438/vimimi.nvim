@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Whisper: much better accuracy on machines where recognition could not keep up and speech was lost.
+  Each pass now takes about half the time, and the defaults are `step_ms = 4000` and `length_ms = 12000`
+- Whisper: long Japanese sentences are no longer cut off
+- A warning when recognition is too slow and speech is being lost
+- `stop_timeout_ms` is now 10000, because stopping can take two steps
+
 ## 0.1.0 - 2026-12-16
 
 First version.

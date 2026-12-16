@@ -20,7 +20,8 @@ Recognition runs on your machine; the plugin sends no audio over the network.
 | [yap](https://github.com/finnvoor/yap) (Apple's on-device speech recognition) | macOS 26+ | Finalized text only |
 | `whisper-stream` from [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | Windows, Linux, macOS | Interim text is shown dimmed, then finalized about every 8 seconds |
 
-> **Status:** the Windows path has not been run on Windows yet. See [Checking on Windows](#checking-on-windows).
+> **Windows:** tried on one Windows 11 laptop. How well whisper works depends on your computer's speed, see
+> [Tuning whisper for your machine](#tuning-whisper-for-your-machine).
 
 ## Installation (lazy.nvim)
 
@@ -120,23 +121,46 @@ opts = {
   language = "en-US", -- see "Languages" below
   marker = "●",
   labels = { starting = "starting…", listening = "listening", stopping = "stopping…" },
-  stop_timeout_ms = 6000, -- how long to wait for the last words when stopping or quitting
+  stop_timeout_ms = 10000, -- how long to wait for the last words when stopping or quitting
   yap = { bin = "yap", extra_args = {} },
   whisper = {
     bin = "whisper-stream",
     model = vim.fn.stdpath("data") .. "/vimimi/ggml-small-q5_1.bin",
-    step_ms = 2000, -- how often the interim text is updated
-    length_ms = 10000, -- text is finalized about every (length_ms - step_ms)
+    step_ms = 4000, -- how often the interim text is updated; recognition must be faster than this
+    length_ms = 12000, -- text is finalized about every (length_ms - step_ms)
     extra_args = {}, -- for example { "--capture", "1" } to choose a microphone
   },
 }
 ```
 
-- If whisper cannot keep up and drops speech, raise `step_ms` or use a smaller model (`ggml-base-q5_1.bin`).
-- For better accuracy on a fast machine, use a larger model (`ggml-large-v3-turbo-q5_0.bin`).
-- Whisper can invent short phrases during silence. Stop dictation when you pause for long.
-
 The same information is in `:help vimimi`.
+
+### Tuning whisper for your machine
+
+This section is for Windows and Linux, and for a Mac that uses whisper instead of yap. With yap, the default on
+macOS 26+, there is nothing to tune.
+
+**With whisper, accuracy depends on how fast your computer is.** It recognizes the last few
+seconds again every `step_ms`. If that takes longer than `step_ms`, the speech in between is lost and the text
+gets much worse. The defaults are meant for a laptop without a GPU, but you may need to adjust them.
+
+vimimi warns you when recognition is too slow. Then try these, one at a time:
+
+| Change | Example | Downside |
+|---|---|---|
+| Longer steps | `step_ms = 6000, length_ms = 18000, stop_timeout_ms = 14000` | Text appears later, stopping takes longer |
+| Smaller model | `ggml-base-q5_1.bin` | More misheard words |
+| More CPU threads (default 4) | `extra_args = { "--threads", "8" }` | Can slow down other programs while you dictate |
+
+`stop_timeout_ms` is a top-level option, the others go in `whisper`. Keep it above twice `step_ms`, and make
+`length_ms` a multiple of `step_ms`.
+
+On a fast machine, go the other way: a lower `step_ms` shows text sooner, and a larger model
+(`ggml-large-v3-turbo-q5_0.bin`) mishears less. Models are
+[here](https://huggingface.co/ggerganov/whisper.cpp/tree/main); set `model` to the downloaded file.
+
+Even when it keeps up, whisper can repeat a phrase or invent words, mostly where a sentence is cut at the end of
+a window or during silence. Stop dictation when you pause for long, and check the text.
 
 Highlight groups: `VimimiMarker` (listening), `VimimiWaiting` (starting, stopping), `VimimiInterim`.
 
@@ -160,7 +184,7 @@ between two languages with a key.
 
    ```powershell
    $dir = "$env:LOCALAPPDATA\nvim-data\vimimi"
-   & "$dir\whisper\Release\whisper-stream.exe" --model "$dir\ggml-small-q5_1.bin" --language ja --step 2000 --length 10000
+   & "$dir\whisper\Release\whisper-stream.exe" --model "$dir\ggml-small-q5_1.bin" --language ja --step 4000 --length 12000 --audio-ctx 676 --max-tokens 128
    ```
 
 4. Run `:Vimimi` in Neovim, speak, and edit another line meanwhile.

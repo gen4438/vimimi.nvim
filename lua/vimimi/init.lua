@@ -9,6 +9,9 @@ M.version = "0.1.0"
 
 local ns = vim.api.nvim_create_namespace("vimimi")
 local RETRY_MS = 200
+-- Warn after this many redraws in a row that took this much longer than step_ms
+local SLOW_REDRAWS = 3
+local SLOW_FACTOR = 1.25
 local is_windows = vim.fn.has("win32") == 1
 
 M.config = {
@@ -20,7 +23,7 @@ M.config = {
     listening = "listening",
     stopping = "stopping…",
   },
-  stop_timeout_ms = 6000, -- how long to wait for the last words when stopping or quitting
+  stop_timeout_ms = 10000, -- how long to wait for the last words when stopping or quitting
   yap = {
     bin = "yap",
     extra_args = {},
@@ -28,14 +31,14 @@ M.config = {
   whisper = {
     bin = "whisper-stream",
     model = install.model_path(),
-    step_ms = 2000, -- how often the interim text is updated
-    length_ms = 10000, -- text is finalized about every (length_ms - step_ms)
+    step_ms = 4000, -- how often the interim text is updated; recognition must be faster than this
+    length_ms = 12000, -- text is finalized about every (length_ms - step_ms)
     extra_args = {},
   },
 }
 
 -- Running session: { buf, mark, proc, tty, backend, parser, pending, interim, errors,
---   listening, stopping, stop_at, exited, retrying, saved, buffer_gone, finished }
+--   step_ms, last_redraw, slow, listening, stopping, stop_at, exited, retrying, saved, buffer_gone, finished }
 local session = nil
 
 local function notify(msg, level)
@@ -258,13 +261,36 @@ local function stop_now(s)
   return killer
 end
 
+-- Speech is lost without a word from whisper-stream when it needs longer than step_ms.
+local function check_speed(s, new_redraws)
+  if not s.step_ms or new_redraws == 0 or s.slow == SLOW_REDRAWS then
+    return
+  end
+  local now = vim.uv.now()
+  local took = s.last_redraw and now - s.last_redraw
+  s.last_redraw = now
+  if not took then
+    return
+  end
+  s.slow = took > s.step_ms * SLOW_FACTOR * new_redraws and s.slow + 1 or 0
+  if s.slow == SLOW_REDRAWS then
+    notify(("Recognition is too slow, so some speech is lost: %.1f s for each %.1f s of speech. "
+      .. "Raise step_ms or use a smaller model (:help vimimi-slow)"):format(took / 1000, s.step_ms / 1000),
+      vim.log.levels.WARN)
+  end
+end
+
 local function on_stdout(s, data)
   if s.exited then
     return
   end
   set_listening(s)
+  local redraws = s.step_ms and s.parser.redraws()
   local final
   final, s.interim = s.parser.feed(data)
+  if redraws then
+    check_speed(s, s.parser.redraws() - redraws)
+  end
   s.pending = s.pending .. final
   flush(s)
   if s.stop_at and s.parser.redraws() >= s.stop_at then
@@ -374,6 +400,8 @@ local function start(position)
     pending = "",
     interim = "",
     errors = "",
+    step_ms = M.config[name].step_ms,
+    slow = 0,
   }
   local tty = backend.ready_on_tty and open_tty(s, backend.ready_on_tty)
   if tty then

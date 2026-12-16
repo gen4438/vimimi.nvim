@@ -86,6 +86,12 @@ local function whisper_language(language)
   return code == "nb" and "no" or code
 end
 
+-- Whisper always processes 30 seconds (1500 units of 20 ms), mostly silence here. Only the
+-- window and some room are needed, which takes about half the time.
+local function audio_ctx(length_ms)
+  return math.min(1500, math.ceil(length_ms / 20) + 76)
+end
+
 M.whisper = {
   -- The next redraw may be for audio from before the stop, the one after it is not
   stop_after_redraws = 2,
@@ -108,6 +114,9 @@ M.whisper = {
       "--language", whisper_language(language),
       "--step", tostring(config.step_ms),
       "--length", tostring(config.length_ms),
+      "--audio-ctx", tostring(audio_ctx(config.length_ms)),
+      -- The default of 32 cuts off a full window of Japanese
+      "--max-tokens", "128",
     }
     return vim.list_extend(cmd, config.extra_args)
   end,

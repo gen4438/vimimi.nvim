@@ -74,6 +74,7 @@ local function use_fake(script)
     end,
     parser = backends.whisper.parser,
   }
+  vimimi.config.fake = nil -- setup() merges with the options of the last test
   vimimi.setup({ backend = "fake", fake = {} })
 end
 
@@ -237,6 +238,44 @@ test("whisper gets a language code without a region", function()
   for language, code in pairs({ ["ja-JP"] = "ja", ["en-US"] = "en", en = "en", ["nb-NO"] = "no", auto = "auto" }) do
     eq(backends.whisper.build(config, language)[5], code)
   end
+end)
+
+test("whisper processes only the window, and extra_args come last", function()
+  local config = { bin = vim.v.progpath, model = vim.v.progpath, step_ms = 4000, length_ms = 12000, extra_args = { "--audio-ctx", "0" } }
+  local cmd = table.concat(backends.whisper.build(config, "ja-JP"), " ")
+  assert(cmd:find("--audio-ctx 676 --max-tokens 128 --audio-ctx 0", 1, true), cmd)
+  config.length_ms = 60000
+  cmd = table.concat(backends.whisper.build(config, "ja-JP"), " ")
+  assert(cmd:find("--audio-ctx 1500 ", 1, true), cmd)
+end)
+
+-- The fake redraws every 300 ms
+local function slow_warnings(step_ms)
+  use_fake(PRELUDE .. [[
+local B = D .. (" "):rep(100) .. D
+for i = 1, 7 do out(B .. i) sleep(300) end
+out(B .. "end") sleep(20000)
+]])
+  vimimi.setup({ fake = { step_ms = step_ms } })
+  reset({ "" }, { 1, 0 })
+  notes = {}
+  vimimi.start()
+  local ns = vim.api.nvim_get_namespaces().vimimi
+  wait(function()
+    local m = vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })[1]
+    return m and m[4].virt_text[1][1] == "end"
+  end)
+  vimimi.stop()
+  vimimi.stop()
+  return #vim.tbl_filter(function(n) return n:find("too slow", 1, true) end, notes)
+end
+
+test("slow recognition is reported once", function()
+  eq(slow_warnings(100), 1)
+end)
+
+test("recognition that keeps up is not reported", function()
+  eq(slow_warnings(1000), 0)
 end)
 
 -- Prints the last words only after it is asked to stop. A shell script, because Neovim
