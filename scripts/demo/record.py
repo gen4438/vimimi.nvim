@@ -26,16 +26,17 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-COLS, ROWS = 64, 10
-WORD_MS = 260  # how fast the speaker talks
+COLS, ROWS = 64, 11
+WORD_MS = 300  # how fast the speaker talks
 
 NOTES = """# Standup
 
 Yesterday:
 """
-EXPECTED = """# Standup notes
+EXPECTED = """# Standup
+Remember to book the meeting room!
 
-Yesterday: I fixed the cache bug in the parser. It was slow on large files, so I added a test for that too.
+Yesterday: I fixed the cache bug in the parser. It was slow on large files, so I added a test for that too. Next I want to measure it again on the build server.
 Today: I will write the release notes.
 """
 
@@ -47,24 +48,26 @@ def scenario(r):
     r.type(",vv", 160)
     r.hold(900)
     r.ready()
-    r.hold(700)
+    r.hold(600)
     # {said|heard}: the recognizer gets this word wrong
     r.talk("I fixed the {cache|cash} bug in the parser.")
     r.talk("It was slow on large files, so I added a test for that too.")
-    r.hold(WORD_MS * 11)
+    r.talk("Next I want to measure it again on the build server.")
+    r.hold(WORD_MS * 10)
 
-    r.step("Fix a mistake while you keep talking")
-    r.type("/cash", 170)
-    r.press("Enter", 350)
+    r.step("Fix a misheard word while you keep talking")
+    r.type("fc", 300)
     r.type("cw", 220)
     r.type("cache", 150)
-    r.press("Escape", 500)
+    r.press("Escape", 400)
 
-    r.step("Edit anywhere, the words stay in place")
-    r.type("gg", 200)
-    r.type("A", 250)
-    r.type(" notes", 130)
-    r.press("Escape", 300)
+    r.step("Type one thing while you say another")
+    r.type("gg", 180)
+    r.type("o", 250)
+    r.type("Remember to book the meeting room!", 120)
+    r.press("Escape", 200)
+    if not r.words:
+        raise SystemExit("The speech ended before the typing did")
     r.finish_talking()
     r.hold(900)
 
@@ -183,11 +186,12 @@ class Recorder:
 # Drawing ---------------------------------------------------------------------
 
 BG, FG, CURSOR = (30, 30, 46), (205, 214, 244), (245, 224, 220)
-BAR_BG, CAPTION_FG, KEY_BG, KEY_FG = (17, 17, 27), (166, 173, 200), (69, 71, 90), (249, 226, 175)
+BAR_BG, CAPTION_FG, KEY_BG = (17, 17, 27), (166, 173, 200), (69, 71, 90)
 ANSI = [(69, 71, 90), (243, 139, 168), (166, 227, 161), (249, 226, 175),
         (137, 180, 250), (245, 194, 231), (148, 226, 213), (186, 194, 222)]
 VOICE_BG, VOICE_FG = (250, 179, 135), (30, 30, 46)
-CELL_H, PAD, BAR_H, VOICE_H = 34, 20, 64, 56
+KEYS_BG = (137, 180, 250)
+CELL_H, PAD, BAR_H, INPUT_H = 34, 20, 56, 50
 # Box drawing characters as lines to the (left, right, up, down)
 BOX = {"─": "lr", "│": "ud", "┌": "rd", "╭": "rd", "┐": "ld", "╮": "ld", "└": "ru", "╰": "ru",
        "┘": "lu", "╯": "lu", "├": "rud", "┤": "lud", "┬": "lrd", "┴": "lru", "┼": "lrud"}
@@ -264,15 +268,19 @@ class Renderer:
 
     def draw(self, frame):
         _, screen, cursor, caption, keys, said = frame
-        size = (COLS * self.cell_w + 2 * PAD, ROWS * CELL_H + 2 * PAD + VOICE_H + BAR_H)
+        size = (COLS * self.cell_w + 2 * PAD, ROWS * CELL_H + 2 * PAD + BAR_H + 2 * INPUT_H)
         image = Image.new("RGB", size, BG)
         d = ImageDraw.Draw(image)
         for y, row in enumerate(parse(screen)):
             for x, (char, style) in enumerate(row[:COLS]):
                 shape = cursor[2] if cursor and cursor[:2] == (x, y) else None
                 self.draw_cell(d, PAD + x * self.cell_w, PAD + y * CELL_H, char, style, shape)
-        self.draw_voice(d, size, said)
-        self.draw_bar(d, size, caption, keys)
+        # The caption, and below it what the two inputs are doing right now
+        top = size[1] - BAR_H - 2 * INPUT_H
+        d.rectangle((0, top, *size), fill=BAR_BG)
+        d.text((PAD, top + BAR_H // 2), caption, font=self.small, fill=CAPTION_FG, anchor="lm")
+        self.draw_input(d, size, top + BAR_H, "VOICE", VOICE_BG, said)
+        self.draw_input(d, size, top + BAR_H + INPUT_H, "KEYS", KEYS_BG, keys)
         return image
 
     def draw_cell(self, d, x, y, char, style, cursor):
@@ -296,26 +304,14 @@ class Renderer:
         if cursor == "bar":
             d.rectangle((x, y + 2, x + 2, bottom - 2), fill=CURSOR)
 
-    def draw_voice(self, d, size, said):
-        """What the speaker is saying, as a speech label with the latest words."""
-        top = size[1] - BAR_H - VOICE_H
-        middle, left = top + VOICE_H // 2, PAD + 92
-        d.rectangle((0, top, size[0], top + VOICE_H), fill=BAR_BG)
-        d.rounded_rectangle((PAD, top + 10, PAD + 76, top + VOICE_H - 10), 8, fill=VOICE_BG if said else KEY_BG)
-        d.text((PAD + 38, middle), "VOICE", font=self.small_bold, fill=VOICE_FG if said else CAPTION_FG, anchor="mm")
-        while self.small.getlength(said) > size[0] - PAD - left:
-            said = "…" + said.lstrip("…").split(" ", 1)[1]
-        d.text((left, middle), said, font=self.small, fill=FG, anchor="lm")
-
-    def draw_bar(self, d, size, caption, keys):
-        top, right = size[1] - BAR_H, size[0] - PAD
-        middle = top + BAR_H // 2
-        d.rectangle((0, top, *size), fill=BAR_BG)
-        d.text((PAD, middle), caption, font=self.small, fill=CAPTION_FG, anchor="lm")
-        if keys:
-            left = right - self.small.getlength(keys) - 24
-            d.rounded_rectangle((left, top + 12, right, size[1] - 12), 8, fill=KEY_BG)
-            d.text((right - 12, middle), keys, font=self.small, fill=KEY_FG, anchor="rm")
+    def draw_input(self, d, size, top, name, color, text):
+        """A label that lights up while its input is used, with the latest part of the text."""
+        middle, left = top + (INPUT_H - 8) // 2, PAD + 92
+        d.rounded_rectangle((PAD, top, PAD + 76, top + INPUT_H - 10), 8, fill=color if text else KEY_BG)
+        d.text((PAD + 38, middle), name, font=self.small_bold, fill=VOICE_FG if text else CAPTION_FG, anchor="mm")
+        while self.small.getlength(text) > size[0] - PAD - left:
+            text = "…" + text.lstrip("…")[1:]
+        d.text((left, middle), text, font=self.small, fill=FG, anchor="lm")
 
 
 def shared_palette(images):

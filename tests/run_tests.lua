@@ -433,6 +433,7 @@ test("checkhealth runs", function()
     local report = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
     return report:find("vimimi.nvim " .. vimimi.version, 1, true) and report:find("Backend: whisper", 1, true)
   end)
+  reset({ "" }, { 1, 0 }) -- the report is not modifiable
   vimimi.setup({ backend = "typo" })
   vimimi.start()
   eq(notes[#notes], "Unknown backend: typo")

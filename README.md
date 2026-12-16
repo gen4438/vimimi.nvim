@@ -9,7 +9,7 @@
 Dictate into Neovim (0.10+) and fix mistakes at the same time. Recognized text goes to its own
 insertion point, shown as `●`, so your cursor is free to move and edit anywhere while you keep talking.
 
-![Correcting a misheard word and the title while dictation continues](assets/demo.gif)
+![Correcting a misheard word and typing another line while dictation continues](assets/demo.gif)
 
 <sub>The speech in this recording is scripted (see [scripts/demo](scripts/demo/record.py)).</sub>
 
