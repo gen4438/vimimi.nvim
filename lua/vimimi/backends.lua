@@ -32,10 +32,11 @@ M.yap = {
   ready_on_tty = "Dictating",
 
   build = function(config, language)
-    if vim.fn.executable(config.bin) == 0 then
+    local bin = vim.fn.expand(config.bin)
+    if vim.fn.executable(bin) == 0 then
       return nil, config.bin .. " not found. Run :Vimimi install (macOS 26+)"
     end
-    local cmd = { config.bin, "dictate", "--txt", "--locale", language }
+    local cmd = { bin, "dictate", "--txt", "--locale", language }
     return vim.list_extend(cmd, config.extra_args)
   end,
 
@@ -97,9 +98,9 @@ M.whisper = {
   stop_after_redraws = 2,
 
   build = function(config, language)
-    local bin = config.bin
+    local bin = vim.fn.expand(config.bin)
     if vim.fn.executable(bin) == 0 then
-      bin = install.windows_bin(bin)
+      bin = install.windows_bin(config.bin)
       if vim.fn.executable(bin) == 0 then
         return nil, config.bin .. " not found. Run :Vimimi install"
       end

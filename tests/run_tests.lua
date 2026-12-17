@@ -509,8 +509,54 @@ test("checkhealth runs", function()
   end)
   reset({ "" }, { 1, 0 }) -- the report is not modifiable
   vimimi.setup({ backend = "typo" })
+  notes = {}
   vimimi.start()
   eq(notes[#notes], "Unknown backend: typo")
+  notes = {}
+  vimimi.install()
+  eq(notes[#notes], "Unknown backend: typo")
+end)
+
+if vim.fn.has("mac") == 0 then
+  test("default backend is whisper, and yap reports macOS requirement", function()
+    eq(backends.default(), "whisper")
+    vimimi.setup({ backend = "yap" })
+    vim.cmd("checkhealth vimimi")
+    wait(function()
+      local report = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+      return report:find("yap only runs on macOS 26 or later", 1, true) ~= nil
+    end)
+    reset({ "" }, { 1, 0 })
+    local install = require("vimimi.install")
+    local logs, ok = {}, nil
+    install.install({ backend = "yap", bin = "yap" }, function(msg)
+      logs[#logs + 1] = msg
+    end, function(result) ok = result end)
+    wait(function() return ok ~= nil end)
+    eq(ok, false)
+    assert(logs[1]:find("yap only runs on macOS 26 or later", 1, true), logs[1])
+  end)
+end
+
+test("whisper expands bin paths in build and install", function()
+  local prev = vim.env.VIMIMI_TEST_BIN
+  vim.env.VIMIMI_TEST_BIN = vim.v.progpath
+  local ok_run, err = pcall(function()
+    local config = { bin = "$VIMIMI_TEST_BIN", model = "$VIMIMI_TEST_BIN", step_ms = 1, length_ms = 1, extra_args = {} }
+    local cmd = backends.whisper.build(config, "en-US")
+    eq(cmd[1], vim.v.progpath)
+    local install = require("vimimi.install")
+    install.dir = vim.fn.tempname()
+    local logs, ok = {}, nil
+    install.install({ backend = "whisper", bin = "$VIMIMI_TEST_BIN", model = vim.v.progpath, windows = false }, function(msg)
+      logs[#logs + 1] = msg
+    end, function(result) ok = result end)
+    wait(function() return ok ~= nil end)
+    eq(ok, true)
+    eq(logs[1], "Ready (whisper)")
+  end)
+  vim.env.VIMIMI_TEST_BIN = prev
+  assert(ok_run, err)
 end)
 
 test("install reports what is missing, and can be retried", function()

@@ -83,6 +83,9 @@ local function download(item, log)
 end
 
 local function install_yap(_, log)
+  if vim.fn.has("mac") == 0 then
+    error("yap only runs on macOS 26 or later", 0)
+  end
   if vim.fn.executable("yap") == 1 then
     return
   end
@@ -95,7 +98,7 @@ end
 
 local function install_whisper(opts, log)
   vim.fn.mkdir(M.dir, "p")
-  if vim.fn.executable(opts.bin) == 0 and vim.fn.filereadable(M.windows_bin(opts.bin)) == 0 then
+  if vim.fn.executable(vim.fn.expand(opts.bin)) == 0 and vim.fn.filereadable(M.windows_bin(opts.bin)) == 0 then
     if not opts.windows then
       error(opts.bin .. " not found. Install whisper.cpp with your package manager (Homebrew: whisper-cpp)", 0)
     end

@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Dictation stops by itself after a minute without speech. Change it with `idle_timeout_ms`, or set it to 0 to keep listening
+- Linux/Windows: `:checkhealth vimimi` and `:Vimimi install` no longer crash when `backend = "yap"` or an unknown backend is configured
+- Expand `~` and environment variables in `bin` paths (such as `whisper.bin`)
 
 ## 0.1.1 - 2026-12-17
 

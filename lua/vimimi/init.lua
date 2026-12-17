@@ -403,6 +403,10 @@ end
 -- Install what the configured backend needs.
 function M.install()
   local name = backend_name()
+  if type(backends[name]) ~= "table" then
+    notify("Unknown backend: " .. name, vim.log.levels.ERROR)
+    return
+  end
   install.install({
     backend = name,
     bin = M.config[name].bin,
