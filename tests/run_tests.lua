@@ -544,7 +544,7 @@ test("whisper expands bin paths in build and install", function()
   local ok_run, err = pcall(function()
     local config = { bin = "$VIMIMI_TEST_BIN", model = "$VIMIMI_TEST_BIN", step_ms = 1, length_ms = 1, extra_args = {} }
     local cmd = backends.whisper.build(config, "en-US")
-    eq(cmd[1], vim.v.progpath)
+    eq(vim.fs.normalize(cmd[1]), vim.fs.normalize(vim.v.progpath))
     local install = require("vimimi.install")
     install.dir = vim.fn.tempname()
     local logs, ok = {}, nil
