@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 - 2026-12-17
 
 - Dictation stops by itself after a minute without speech. Change it with `idle_timeout_ms`, or set it to 0 to keep listening
 - Linux/Windows: `:checkhealth vimimi` and `:Vimimi install` no longer crash when `backend = "yap"` or an unknown backend is configured
